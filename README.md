@@ -1,0 +1,2 @@
+# Totitobot
+Finance AI Agent
