@@ -1,6 +1,14 @@
-yfinance
-pandas
-numpy
-matplotlib
-openpyxl
-pytest
+# Versions exercised on Python 3.12; no market-data dependencies.
+contourpy==1.3.3
+cycler==0.12.1
+et_xmlfile==2.0.0
+fonttools==4.61.1
+kiwisolver==1.4.9
+matplotlib==3.10.8
+numpy==2.3.5
+openpyxl==3.1.5
+packaging==26.4
+pillow==13.0.0
+pyparsing==3.3.2
+python-dateutil==4.0.0
+tzdata==2026.6
