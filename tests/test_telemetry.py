@@ -35,6 +35,7 @@ class Telemetry(TestCase):
             tracer, provider = tracing()
             self.addCleanup(provider.shutdown)
             app = ThreadingHTTPServer(("127.0.0.1",0),handler({},tracer))
+            app.daemon_threads = False
             Thread(target=app.serve_forever,daemon=True).start()
             self.addCleanup(app.server_close)
             self.addCleanup(app.shutdown)
@@ -42,6 +43,9 @@ class Telemetry(TestCase):
                           headers={"traceparent":"00-"+"ab"*16+"-"+"cd"*8+"-01"})
             with urlopen(req) as response:
                 self.assertEqual(response.status,200)
+            # Reading the response can finish before its server span ends.
+            app.shutdown()
+            app.server_close()  # Join the request handler before flushing spans.
             self.assertTrue(provider.force_flush(timeout_millis=5000))
             span = ExportTraceServiceRequest.FromString(payloads[0]).resource_spans[0].scope_spans[0].spans[0]
             self.assertEqual(span.trace_id.hex(),"ab"*16)
