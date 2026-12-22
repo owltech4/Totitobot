@@ -32,6 +32,16 @@ def bars(pairs):
 
 
 class Research(unittest.TestCase):
+    def test_extreme_finite_prices_exclude_only_affected_asset(self):
+        fixture = demo_csv(DAY)
+        prices = ["1e-300","1e300"]*15
+        days = [r.split(",")[1] for r in fixture.decode().splitlines() if r.startswith("DEMO-A,")][-30:]
+        extra = "".join(f"EXTREME,{d},{p},{p},{p},{p},1\n" for d,p in zip(days,prices))
+        rows, meta = run(fixture+extra.encode(),DAY,"teste",Method(),5)
+        self.assertEqual(len(rows),5)
+        self.assertEqual(meta["status"],"partial")
+        self.assertIn("EXTREME",meta["excluded"])
+
     def test_execution_and_costs(self):
         data = {"A":bars([(1,1),(2,2),(3,3),(100,110)]),
                 "B":bars([(3,3),(2,2),(1,1),(4,2)])}

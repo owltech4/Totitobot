@@ -8,19 +8,19 @@ Em Windows com Python 3.11.0, a primeira execução da base teve 18 aprovações
 
 ## Executados nesta entrega
 
-Comando: `python -m unittest discover -s tests -v`. Foram descobertos 31 testes: **30 passaram e um foi ignorado** por falta do SDK opcional de tracing. Tempo local da suíte: 10,906 s. A demo ampliada produziu os oito arquivos esperados, com três ativos no ranking de um universo de cinco. O serviço HTTP foi exercitado em loopback.
+Comando: `python -m unittest discover -s tests -v`. Foram descobertos 32 testes: **31 passaram e um foi ignorado** por falta do SDK opcional de tracing. Tempo local da suíte: 11,492 s. A demo ampliada produziu os sete arquivos esperados, com três ativos no ranking de um universo de cinco. O serviço HTTP foi exercitado em loopback.
 
 | Área | Evidência |
 |---|---|
 | Compatibilidade | Todos os 19 testes anteriores passaram, incluindo leitura real do XLSX, assinatura PNG, recusa de sobrescrita e falha total com exit 2 |
 | Quantitativo | Fixture calculada manualmente para custos e benchmark, corte de publicação, lucro negativo, patrimônio zero, drawdown, IPO tardio, choque futuro e recusa de simulação com cotação ausente |
-| Falhas e segurança | Rejeição de insumo grande, bloqueio de gravação concorrente, limpeza após exceção, recusa de rota desconhecida e ranking offline com conexão simulada indisponível |
+| Falhas e segurança | Isolamento de ativo com valores finitos que produzem overflow no retorno, rejeição de insumo grande, bloqueio de gravação concorrente, limpeza após exceção, recusa de rota desconhecida e ranking offline com conexão simulada indisponível |
 | Ponta a ponta HTTP | Subprocesso CLI → snapshot → requisições reais para HTML, saúde, PDF, CSV, XLSX, backtest, ETag/304, 404 e métricas |
 | Distribuição | ZIP Agensi extraído; script executado isoladamente com Python -I e comparado com o resultado integral do motor |
-| Desempenho | Ranking de 200 ativos × 90 observações em 0,291 s em uma execução local; exclui exportação e bootstrap. Sem SLA derivado dessa medição |
+| Desempenho | Ranking de 200 ativos × 90 observações em 0,312 s em uma execução local; exclui exportação e bootstrap. Sem SLA derivado dessa medição |
 
 ## Cobertura pendente e reprodução
 
 O runner local não tinha Docker nem o SDK OTLP. O teste de navegador com Playwright e Edge não concluiu na sandbox do Windows (falha ao iniciar e desconexão ao tentar CDP). A matriz de CI instala os requisitos e executa a suíte em Windows/Linux. O job Linux ainda exercita Chromium em 390 e 1280 px, downloads, build Compose e health check. Consulte o status do commit no PR para os resultados dessas etapas. O teste de tracing usa um receptor OTLP local e verifica IDs de trace e pai.
 
-Não foram usados dados reais, licença de provedor, marketplace ao vivo nem conta de cobrança. Validação econômica independente, auditoria de dependências contra uma base atualizada de vulnerabilidades e teste de carga multiusuário permanecem abertos.
+Não foram usados dados reais, licença de provedor, marketplace ao vivo nem conta de cobrança. Validação econômica independente, revisão das licenças e teste de carga multiusuário permanecem abertos. O CI Linux inclui pip-audit para as dependências Python.

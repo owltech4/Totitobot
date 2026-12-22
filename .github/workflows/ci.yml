@@ -20,6 +20,9 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt -r requirements-otel.txt
+      - if: runner.os == 'Linux'
+        name: Audit Python dependencies
+        run: pipx run pip-audit -r requirements.txt -r requirements-otel.txt
       - run: python -m unittest discover -s tests -v
       - run: python main.py --demo --research --backtest --top-n 3 --as-of 2025-12-31 --output-dir outputs/ci
       - run: python packaging/build.py outputs/agensi.zip
