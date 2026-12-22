@@ -29,3 +29,9 @@ def add_indicators(bars, method: Method):
         "momentum": closes[-1] / closes[-method.momentum_window-1] - 1,
         "volatility_daily": stdev(returns),
     }
+
+
+def contiguous_window(bars, method, ordinals):
+    """Require consecutive observed market sessions in the signal window."""
+    return (len(bars) >= method.min_obs and
+            ordinals[bars[-1].date] - ordinals[bars[-method.min_obs].date] == method.min_obs - 1)

@@ -25,7 +25,7 @@ line(body,['Publicação dos fundamentos',a.fundamental_date||'—',b.fundamenta
 const m=meta.method;el('formula').textContent='Pesos do score: tendência '+fmt(m.trend_weight,true)+', momentum '+fmt(m.momentum_weight,true)+' e RSI '+fmt(m.rsi_weight,true)+'. Fundamentos e risco são informativos.';
 if(bt){el('simulation').hidden=false;el('summary').textContent=bt.periods.length+' sessões · retorno líquido '+fmt(bt.net_return,true)+' · universo equiponderado '+fmt(bt.benchmark_return,true)+' · custo por lado '+fmt(bt.cost_bps_per_side)+' bps.'}
 function draw(){if(!bt)return;const c=el('curve'),w=c.clientWidth,h=180,ratio=window.devicePixelRatio||1;c.width=w*ratio;c.height=h*ratio;const ctx=c.getContext('2d');ctx.scale(ratio,ratio);
-const series=['net','benchmark'].map(key=>{let value=100;return [value,...bt.periods.map(p=>value*=1+p[key])]});
+const series=['equity','benchmark_equity'].map(key=>[100,...bt.periods.map(period=>100*period[key])]);
 let lo=100,hi=100;for(const values of series)for(const v of values){lo=Math.min(lo,v);hi=Math.max(hi,v)}
 ctx.fillStyle='#47636b';ctx.fillText(fmt(hi),2,12);ctx.fillText(fmt(lo),2,h-4);
 series.forEach((values,j)=>{ctx.beginPath();ctx.strokeStyle=j?'#647c84':'#007561';ctx.lineWidth=2;values.forEach((v,i)=>{const x=52+i*(w-58)/(values.length-1),y=8+(hi-v)/(hi-lo||1)*(h-18);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke()})}draw();window.addEventListener('resize',draw);

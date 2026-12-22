@@ -24,3 +24,8 @@ Comando: `python -m unittest discover -s tests -v`. Foram descobertos 32 testes:
 O runner local não tinha Docker nem o SDK OTLP. O teste de navegador com Playwright e Edge não concluiu na sandbox do Windows (falha ao iniciar e desconexão ao tentar CDP). A matriz de CI instala os requisitos e executa a suíte em Windows/Linux. O job Linux ainda exercita Chromium em 390 e 1280 px, downloads, build Compose e health check. Consulte o status do commit no PR para os resultados dessas etapas. O teste de tracing usa um receptor OTLP local e verifica IDs de trace e pai.
 
 Não foram usados dados reais, licença de provedor, marketplace ao vivo nem conta de cobrança. Validação econômica independente, revisão das licenças e teste de carga multiusuário permanecem abertos. O CI Linux inclui pip-audit para as dependências Python.
+
+
+## Revisão técnica do PR nº 2
+
+A revisão sobre o commit 52b6dc9 adicionou oito regressões para histórico sem ranking terminal, volume zero, expiração do sinal, sessões ausentes na janela, invariância da seleção ao preço de execução, composição após perda extrema, autoridades HTTP e diagnósticos da CLI. A fixture de composição usa Decimal como cálculo independente. No Windows local, 39 dos 40 testes passaram e apenas o teste opcional de OTLP foi ignorado. Tempo de suíte de 11,816 s. O CI verifica também o comportamento do Chromium ao carregar o dashboard via HTTP com a política de scripts ativa. Consulte os checks do HEAD do PR para os resultados remotos desta revisão.

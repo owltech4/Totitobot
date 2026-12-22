@@ -40,6 +40,8 @@ python main.py --csv prices.csv --fundamentals filings.csv --research --backtest
 
 Fundamentos são opcionais. O schema é `ticker,available_on,eps_ttm,book_per_share`. Forneça lucro dos últimos 12 meses e patrimônio por ação na moeda e base acionária do preço. `available_on` é a primeira sessão em cujo fechamento o dado estava publicamente disponível. Se a publicação ocorreu após o fechamento, use a próxima sessão. Preserve as versões antigas após retificações. O relatório usa a última publicação até o corte e informa a data. Mostra lucro/preço e preço/patrimônio. Patrimônio não positivo ou dado ausente deixa o múltiplo em branco. Os fundamentos e o drawdown histórico complementam o score técnico.
 
+Se o corte não tiver ranking e houver histórico simulável, a CLI publica `backtest.json` e `metadata.json` com estado parcial e saída 0. O JSON identifica origem, hash, parâmetros e limites do período efetivamente simulado. Os arquivos de ranking exigem observações no corte.
+
 O backtest usa a série histórica fornecida e as sessões observadas. A opção `--historical-universe` declara que o CSV próprio contém os ativos historicamente elegíveis, incluindo saídas. O software não consegue detectar símbolos inteiramente omitidos pelo fornecedor. Veja as hipóteses de execução e inferência em [Arquitetura e operação](docs/OPERACAO.md).
 
 ## Distribuição e testes
@@ -74,9 +76,10 @@ Máximas/mínimas devem conter abertura e fechamento. Cabeçalho obrigatório,
 duplicatas ou OHLCV inválido excluem o ticker. Datas inválidas inviabilizam o corte
 e geram erro. O universo de análise contém tickers com observações até o corte;
 linhas futuras são ignoradas. Ativos sem cotação na data de corte ou com
-histórico insuficiente são excluídos. Lacunas acima de quatro dias corridos
-excluem conservadoramente o ativo, inclusive possíveis feriados longos; lacunas
-menores NÃO são verificadas contra calendário e nenhum preço é imputado. Datas
+histórico insuficiente são excluídos. O sinal exige uma janela completa de sessões consecutivas observadas no CSV.
+Uma pausa superior a quatro dias corridos reinicia o aquecimento. O calendário
+é a união das sessões dos ativos válidos. Uma sessão ausente para todos os ativos
+pode passar despercebida. Nenhum preço é imputado. Datas
 fora de ordem são ordenadas. Cobertura parcial é registrada; falha total gera
 código de saída 2. Revise metadata.json antes de interpretar resultados.
 

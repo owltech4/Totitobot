@@ -34,3 +34,10 @@ class Method:
     def min_obs(self):
         return max(self.long_window, self.rsi_window + 1,
                    self.momentum_window + 1, self.volatility_window + 1)
+
+
+class ResearchError(ValueError):
+    """Safe, fixed operator diagnostic independent of input contents."""
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code

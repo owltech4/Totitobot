@@ -10,9 +10,9 @@ from hashlib import sha256
 from time import perf_counter
 from pathlib import Path
 import sys
-from config import Method, VERSION, METHODOLOGY
+from config import Method, ResearchError, VERSION, METHODOLOGY
 from src.data_loader import load_csv, demo_csv
-from src.indicators import add_indicators
+from src.indicators import add_indicators, contiguous_window
 from src.strategy import analyze_stock
 from src.ranking import build_ranking
 from src.report import export_reports, research_reports
@@ -28,6 +28,8 @@ def run(raw, as_of, source, method, top_n):
 
 def rank_loaded(loaded, as_of, source, method, top_n):
     groups, rejected, universe, future, digest = loaded
+    sessions = sorted({bar.date for bars in groups.values() for bar in bars})
+    ordinals = {day: i for i, day in enumerate(sessions)}
     analyses = []
     gaps = {}
     for ticker, bars in groups.items():
@@ -40,8 +42,11 @@ def rank_loaded(loaded, as_of, source, method, top_n):
                 [a.date.isoformat(), b.date.isoformat()]
                 for a,b in zip(bars,bars[1:]) if (b.date-a.date).days > 4
             ]
-            if gaps[ticker]:
+            window_start = bars[max(0, len(bars) - method.min_obs)].date.isoformat()
+            if any(end > window_start for _, end in gaps[ticker]):
                 raise ValueError("lacuna superior a 4 dias corridos; validar calendário")
+            if len(bars) >= method.min_obs and not contiguous_window(bars, method, ordinals):
+                raise ValueError("sessão observada ausente na janela do sinal")
             indicators = add_indicators(bars, method)
             analyses.append(analyze_stock(ticker, bars, indicators, method))
         except (ValueError, ArithmeticError) as exc:
@@ -67,7 +72,7 @@ def bounded_read(path, limit):
     with path.open("rb") as stream:
         raw = stream.read(limit + 1)
     if len(raw) > limit:
-        raise ValueError("arquivo excede o limite configurado")
+        raise ResearchError("input_too_large", "Arquivo excede o limite configurado.")
     return raw
 
 
@@ -95,7 +100,7 @@ def main(argv=None):
         if limit < 1:
             raise ValueError("TOTITO_MAX_BYTES precisa ser positivo")
         if args.backtest and args.csv and not args.historical_universe:
-            raise ValueError("confirme o universo histórico do CSV com --historical-universe")
+            raise ResearchError("historical_universe_required", "Confirme o universo histórico com --historical-universe.")
         method = Method(**json.loads(bounded_read(args.method, 65536))) if args.method else Method()
         raw = demo_csv(args.as_of) if args.demo else bounded_read(args.csv, limit)
         source = "SINTÉTICO — DEMONSTRAÇÃO" if args.demo else "CSV do usuário (autorização não verificada)"
@@ -105,10 +110,22 @@ def main(argv=None):
         extended = args.research or args.fundamentals or args.backtest
         names = ("ranking.csv","ranking.xlsx","ranking.png","metadata.json","index.html","ranking.pdf","backtest.json")
         with transaction(args.output_dir, names) as stage:
+            bt = None
+            metadata["ranking_status"] = metadata["status"]
+            if args.backtest:
+                if invalid_history:
+                    raise ValueError("corrija os históricos inválidos antes de simular")
+                bt = backtest(loaded[0], method, args.top_n, args.cost_bps)
+                bt.update(source=source, as_of=args.as_of.isoformat(), input_sha256=loaded[4],
+                          methodology=METHODOLOGY, method=asdict(method), top_n=args.top_n,
+                          universe_basis="synthetic" if args.demo else "user_attested_historical")
+                metadata["backtest"] = True
             if not rows:
+                if bt:
+                    metadata["status"] = "partial"
+                    (stage/"backtest.json").write_text(json.dumps(bt, allow_nan=False, indent=2), encoding="utf-8")
                 (stage/"metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
             else:
-                bt = None
                 if extended:
                     snapshots = {}
                     if args.fundamentals or args.demo:
@@ -122,10 +139,6 @@ def main(argv=None):
                         metadata["fundamentals_sha256"] = sha256(data).hexdigest()
                         metadata["fundamentals_source"] = "CSV do usuário" if args.fundamentals else "sintético"
                     enrich(rows, snapshots, loaded[0])
-                    if args.backtest:
-                        if invalid_history:
-                            raise ValueError("corrija os históricos inválidos antes de simular")
-                        bt = backtest(loaded[0], method, args.top_n, args.cost_bps)
                     metadata["backtest"] = bool(bt)
                 export_reports(rows, metadata, stage)
                 if extended:
@@ -134,11 +147,13 @@ def main(argv=None):
                                  elapsed_ms=round((perf_counter()-start)*1000), paid_api_calls=0)))
         for row in rows:
             print(f"{row['rank']:>2}. {row['ticker']:<16} {row['score']:7.2f}")
-        return 0 if rows else 2
+        return 0 if rows or bt else 2
     except (OSError, ValueError, TypeError, ArithmeticError, ImportError, csv.Error, RecursionError) as exc:
         # Do not echo input values, filesystem locations or credentials to logs.
-        message = type(exc).__name__
-        log.error(json.dumps(dict(event="ranking_failed", error=message)))
+        failure = dict(event="ranking_failed", error=type(exc).__name__)
+        if isinstance(exc, ResearchError):
+            failure.update(code=exc.code, detail=str(exc))
+        log.error(json.dumps(failure))
         return 2
 
 

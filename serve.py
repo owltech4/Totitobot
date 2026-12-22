@@ -1,12 +1,13 @@
 """Read-only local dashboard. Serve only named report artifacts."""
 import argparse
+from base64 import b64encode
 from contextlib import nullcontext
-from datetime import date
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -22,14 +23,23 @@ ROUTES = {"/": ("index.html", "text/html; charset=utf-8"),
 
 
 def snapshot(root):
-    meta = json.loads((root/"metadata.json").read_bytes())
-    if meta.get("status") not in {"complete","partial"}:
+    root = root.resolve(strict=True)
+
+    def read_artifact(name):
+        path = root / name
+        if path.resolve(strict=True) != path or not path.is_file():
+            raise ValueError("artefato precisa ser arquivo regular da pasta de relatórios")
+        return path.read_bytes()
+
+    metadata_bytes = read_artifact("metadata.json")
+    meta = json.loads(metadata_bytes)
+    if meta.get("status") not in {"complete","partial"} or meta.get("ranked") == 0:
         raise ValueError("resultado indisponível")
     result = {}
     for route, (name, mime) in ROUTES.items():
         if name == "backtest.json" and not meta.get("backtest"):
             continue
-        body = (root/name).read_bytes()
+        body = metadata_bytes if name == 'metadata.json' else read_artifact(name)
         result[route] = (mime, body, '"' + sha256(body).hexdigest() + '"')
     return result
 
@@ -48,7 +58,26 @@ def tracing():
     return provider.get_tracer("totitobot.http"), provider
 
 
+def allowed_authority(authorities, hosts):
+    if len(authorities) != 1:
+        return False
+    match = re.fullmatch(r"(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(?::([0-9]{1,5}))?", authorities[0])
+    return bool(match and match[1].lower() in hosts and
+                (match[2] is None or 0 < int(match[2]) <= 65535))
+
+
+def dashboard_policy():
+    template = (Path(__file__).parent/"src/dashboard.html").read_text(encoding="utf-8")
+    script = template.split("<script>", 1)[1].split("</script>", 1)[0]
+    digest = b64encode(sha256(script.encode()).digest()).decode("ascii")
+    return (f"default-src 'none'; script-src 'sha256-{digest}'; style-src 'unsafe-inline'; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+
 def handler(assets, tracer=None):
+    hosts = {"127.0.0.1", "localhost", "[::1]"}
+    hosts.update(host.strip().lower() for host in os.getenv("TOTITO_ALLOWED_HOSTS", "").split(",") if host.strip())
+    policy = dashboard_policy()
     lock = Lock()
     counters = dict(requests_total=0, errors_total=0, request_seconds_sum=0.,
                     paid_api_calls_total=0, up=1)
@@ -58,6 +87,9 @@ def handler(assets, tracer=None):
             pass
 
         def do_GET(self):
+            if not allowed_authority(self.headers.get_all("Host", []), hosts):
+                self.send_error(421, "Misdirected Request")
+                return
             start = perf_counter()
             path = self.path.partition("?")[0]
             status, body, mime, etag = 404, b"Not found", "text/plain", None
@@ -87,7 +119,7 @@ def handler(assets, tracer=None):
                     self.send_header("X-Content-Type-Options","nosniff")
                     self.send_header("Cache-Control","private, no-cache")
                     self.send_header("Referrer-Policy","no-referrer")
-                    self.send_header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                    self.send_header("Content-Security-Policy", policy)
                     if etag:
                         self.send_header("ETag", etag)
                     self.end_headers()
