@@ -5,6 +5,9 @@ from dataclasses import asdict
 from datetime import date
 import json
 import logging
+import os
+from hashlib import sha256
+from time import perf_counter
 from pathlib import Path
 import sys
 from config import Method, VERSION, METHODOLOGY
@@ -12,13 +15,19 @@ from src.data_loader import load_csv, demo_csv
 from src.indicators import add_indicators
 from src.strategy import analyze_stock
 from src.ranking import build_ranking
-from src.report import export_reports
+from src.report import export_reports, research_reports
+from src.research import backtest, enrich, fundamentals
+from src.publication import transaction
 
 log = logging.getLogger("totitobot")
 
 
 def run(raw, as_of, source, method, top_n):
-    groups, rejected, universe, future, digest = load_csv(raw, as_of)
+    return rank_loaded(load_csv(raw, as_of), as_of, source, method, top_n)
+
+
+def rank_loaded(loaded, as_of, source, method, top_n):
+    groups, rejected, universe, future, digest = loaded
     analyses = []
     gaps = {}
     for ticker, bars in groups.items():
@@ -54,43 +63,82 @@ def run(raw, as_of, source, method, top_n):
     return rows, metadata
 
 
+def bounded_read(path, limit):
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("arquivo excede o limite configurado")
+    return raw
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     pick = parser.add_mutually_exclusive_group(required=True)
     pick.add_argument("--demo", action="store_true")
     pick.add_argument("--csv", type=Path, help="CSV próprio/autorizado, schema documentado")
     parser.add_argument("--as-of", required=True, type=date.fromisoformat)
-    parser.add_argument("--top-n", type=int, default=5)
-    parser.add_argument("--output-dir", type=Path, default=Path("outputs/demo"))
+    parser.add_argument("--top-n", type=int, default=os.getenv('TOTITO_TOP_N', '5'))
+    parser.add_argument("--output-dir", type=Path, default=Path(os.getenv("TOTITO_OUTPUT_DIR","outputs/demo")))
     parser.add_argument("--method", type=Path, help="JSON com parâmetros de Method")
+    parser.add_argument("--research", action="store_true", help="gerar dashboard e PDF")
+    parser.add_argument("--fundamentals", type=Path)
+    parser.add_argument("--backtest", action="store_true")
+    parser.add_argument("--historical-universe", action="store_true", help="CSV inclui o universo histórico, inclusive deslistados")
+    parser.add_argument("--cost-bps", type=float, default=os.getenv("TOTITO_COST_BPS", "10"))
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    start = perf_counter()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
         if args.top_n < 1:
             raise ValueError("--top-n precisa ser positivo")
-        method = Method(**json.loads(args.method.read_text(encoding="utf-8"))) if args.method else Method()
-        raw = demo_csv(args.as_of) if args.demo else args.csv.read_bytes()
-        rows, metadata = run(raw, args.as_of,
-                             "SINTÉTICO — DEMONSTRAÇÃO" if args.demo else "CSV do usuário (autorização não verificada)",
-                             method, args.top_n)
-        # Refuse overwriting results from a previous run, especially on failure.
-        args.output_dir.mkdir(parents=True, exist_ok=True)
-        if any((args.output_dir/f).exists() for f in ("ranking.csv","ranking.xlsx","ranking.png","metadata.json")):
-            raise ValueError("diretório já contém resultados; escolha uma nova pasta")
-        if not rows:
-            (args.output_dir/"metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-            log.error("nenhum ativo válido; consulte metadata.json")
-            return 2
-        export_reports(rows, metadata, args.output_dir)
-        log.info("estado=%s, ativos válidos=%d/%d; arquivos em %s",
-                 metadata["status"], metadata["analyzed"], metadata["universe_as_of"], args.output_dir)
-        if metadata["status"] == "partial":
-            log.warning("cobertura parcial; consulte os ativos excluídos em metadata.json")
+        limit = int(os.getenv("TOTITO_MAX_BYTES", "33554432"))
+        if limit < 1:
+            raise ValueError("TOTITO_MAX_BYTES precisa ser positivo")
+        if args.backtest and args.csv and not args.historical_universe:
+            raise ValueError("confirme o universo histórico do CSV com --historical-universe")
+        method = Method(**json.loads(bounded_read(args.method, 65536))) if args.method else Method()
+        raw = demo_csv(args.as_of) if args.demo else bounded_read(args.csv, limit)
+        source = "SINTÉTICO — DEMONSTRAÇÃO" if args.demo else "CSV do usuário (autorização não verificada)"
+        loaded = load_csv(raw, args.as_of)
+        invalid_history = bool(loaded[1])
+        rows, metadata = rank_loaded(loaded, args.as_of, source, method, args.top_n)
+        extended = args.research or args.fundamentals or args.backtest
+        names = ("ranking.csv","ranking.xlsx","ranking.png","metadata.json","index.html","ranking.pdf","backtest.json")
+        with transaction(args.output_dir, names) as stage:
+            if not rows:
+                (stage/"metadata.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+            else:
+                bt = None
+                if extended:
+                    snapshots = {}
+                    if args.fundamentals or args.demo:
+                        if args.fundamentals:
+                            data = bounded_read(args.fundamentals, limit)
+                        else:
+                            lines = ["ticker,available_on,eps_ttm,book_per_share"]
+                            lines.extend(f"{ticker},{args.as_of},1.2,12" for ticker in loaded[0])
+                            data = "\n".join(lines).encode()
+                        snapshots = fundamentals(data, args.as_of)
+                        metadata["fundamentals_sha256"] = sha256(data).hexdigest()
+                        metadata["fundamentals_source"] = "CSV do usuário" if args.fundamentals else "sintético"
+                    enrich(rows, snapshots, loaded[0])
+                    if args.backtest:
+                        if invalid_history:
+                            raise ValueError("corrija os históricos inválidos antes de simular")
+                        bt = backtest(loaded[0], method, args.top_n, args.cost_bps)
+                    metadata["backtest"] = bool(bt)
+                export_reports(rows, metadata, stage)
+                if extended:
+                    research_reports(rows, metadata, bt, stage)
+        log.info(json.dumps(dict(event="ranking", status=metadata["status"], ranked=len(rows),
+                                 elapsed_ms=round((perf_counter()-start)*1000), paid_api_calls=0)))
         for row in rows:
             print(f"{row['rank']:>2}. {row['ticker']:<16} {row['score']:7.2f}")
-        return 0
-    except (OSError, ValueError, TypeError, ArithmeticError, ImportError, csv.Error) as exc:
-        log.error("%s", exc)
+        return 0 if rows else 2
+    except (OSError, ValueError, TypeError, ArithmeticError, ImportError, csv.Error, RecursionError) as exc:
+        # Do not echo input values, filesystem locations or credentials to logs.
+        message = type(exc).__name__
+        log.error(json.dumps(dict(event="ranking_failed", error=message)))
         return 2
 
 

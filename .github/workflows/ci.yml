@@ -1,18 +1,41 @@
-name: Offline engine validation
+name: Offline research validation
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
-  tests:
-    runs-on: ubuntu-latest
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements.txt -r requirements-otel.txt
       - run: python -m unittest discover -s tests -v
-      - run: python main.py --demo --as-of 2025-12-31 --top-n 5 --output-dir outputs/ci
+      - run: python main.py --demo --research --backtest --top-n 3 --as-of 2025-12-31 --output-dir outputs/ci
+      - run: python packaging/build.py outputs/agensi.zip
+      - if: runner.os == 'Linux'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+          node tests/browser.cjs outputs/ci/index.html
+      - if: runner.os == 'Linux'
+        run: |
+          docker compose up --build -d --wait --wait-timeout 90
+          curl --fail --retry 2 http://127.0.0.1:8080/healthz
+          docker compose down
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-demo
+          path: outputs/
+          retention-days: 3

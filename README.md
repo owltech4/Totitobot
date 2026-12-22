@@ -1,35 +1,58 @@
-# Totitobot v0.1 — Ranking Engine (experimental)
+# Totitobot · pesquisa quantitativa offline
 
-Projeto Python de análise quantitativa descritiva para ações brasileiras. A versão
-inicial do repositório previa dados históricos, indicadores, score e ranking.
-Esta entrega implementa um motor **offline** com dados sintéticos ou CSV que o
-usuário tem direito de processar. Não fornece sinais de compra/venda, previsões,
-recomendações ou ordens. Os pesos não foram otimizados nem validados no mercado.
+O Totitobot produz rankings técnicos reprodutíveis, compara indicadores fundamentalistas publicados até a data escolhida e simula carteiras experimentais com custos. Funciona localmente, com dados sintéticos ou CSV autorizado. A interface mostra origem, cobertura, período e critérios do score. O produto não executa ordens.
 
-## Executar
+## Instalação e demonstração
 
-Python 3.12 (testado em 3.12.16 no ambiente Linux disponível). No Windows,
-substitua `python3` por `py -3.12` se necessário. Crie um ambiente virtual e
-instale as dependências fixadas (a instalação pode exigir internet).
+Use Python 3.12 e uma pasta de trabalho local. No Windows, execute no PowerShell:
 
-```bash
-python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python main.py --demo --as-of 2025-12-31 --top-n 5 --output-dir outputs/demo
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python serve.py
 ```
 
-A demo, após instalação, não usa internet ou credenciais. Os símbolos DEMO-A
-etc. são fictícios. O diretório de saída deve ser novo (ou não conter os quatro
-artefatos esperados); o CLI não sobrescreve resultados existentes.
+No Linux:
 
-Arquivos: `ranking.csv`, `ranking.xlsx`, `ranking.png`, `metadata.json`.
-O último contém hash dos dados, data de corte, método, cobertura, rejeições e
-avisos, e é gravado por último. Todos os relatórios carregam identificação de
-origem. O gráfico mostra no máximo os 25 primeiros resultados; CSV/Excel
-contêm todo o top N solicitado.
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+sh start.sh
+```
+
+Abra http://127.0.0.1:8080. O servidor prepara uma demonstração de cinco ativos fictícios e exibe os três primeiros. A pesquisa e o filtro atuam no top N exportado. A comparação permite selecionar dois ativos. Interrompa com Ctrl+C. Com a venv ativa no Windows, `./start.ps1` também inicia o serviço.
+
+Para manter os relatórios em disco e abrir o dashboard diretamente no navegador:
+
+```sh
+python main.py --demo --research --backtest --top-n 3 --cost-bps 10 --as-of 2025-12-31 --output-dir outputs/study
+python serve.py --reports outputs/study
+```
+
+Em `outputs/study`, abra `index.html`. Mantenha os arquivos irmãos na mesma pasta para usar os downloads. O HTML inclui os dados exibidos. Compartilhe todo relatório conforme a licença dos insumos. A CLI simples continua gerando apenas CSV, XLSX, PNG e metadata.json. O modo de pesquisa acrescenta HTML e PDF paginado. A simulação registra cada período em backtest.json. Saída 0 indica resultado completo ou parcial; saída 2 indica falha. Examine o status e as exclusões antes de usar um resultado parcial.
+
+## Dados próprios e simulação
+
+```sh
+python main.py --csv prices.csv --fundamentals filings.csv --research --backtest --historical-universe --as-of 2025-12-31 --top-n 5 --cost-bps 10 --output-dir outputs/sample
+```
+
+Fundamentos são opcionais. O schema é `ticker,available_on,eps_ttm,book_per_share`. Forneça lucro dos últimos 12 meses e patrimônio por ação na moeda e base acionária do preço. `available_on` é a primeira sessão em cujo fechamento o dado estava publicamente disponível. Se a publicação ocorreu após o fechamento, use a próxima sessão. Preserve as versões antigas após retificações. O relatório usa a última publicação até o corte e informa a data. Mostra lucro/preço e preço/patrimônio. Patrimônio não positivo ou dado ausente deixa o múltiplo em branco. Os fundamentos e o drawdown histórico complementam o score técnico.
+
+O backtest usa a série histórica fornecida e as sessões observadas. A opção `--historical-universe` declara que o CSV próprio contém os ativos historicamente elegíveis, incluindo saídas. O software não consegue detectar símbolos inteiramente omitidos pelo fornecedor. Veja as hipóteses de execução e inferência em [Arquitetura e operação](docs/OPERACAO.md).
+
+## Distribuição e testes
+
+```sh
+docker compose up --build
+python -m unittest discover -s tests -v
+python packaging/build.py totitobot-agensi.zip
+```
+
+O Compose expõe o dashboard no loopback. O ZIP de Agensi contém instruções e um script autônomo de ranking em Python padrão, gerado do mesmo motor e testado por paridade. É uma adaptação reduzida. Aceitação no marketplace continua pendente. [Formato de empacotamento](https://www.agensi.io/docs/packaging)
+
+Consulte [configuração, arquitetura, custos e checklist](docs/OPERACAO.md) e o [relatório de testes](docs/VALIDACAO.md).
 
 ## Usar CSV próprio (apenas dados autorizados)
 
@@ -85,18 +108,3 @@ Pesos devem ser finitos, não negativos e somar 1. Curto deve ser menor que long
 Valores de saída são arredondados a 8 casas; ordenação pelo score arredondado
 decrescente e ticker crescente. Top N é inteiro positivo. O score mede aderência
 à fórmula e não probabilidade de ganho nem rentabilidade futura.
-
-## Arquitetura
-
-```
-CSV / demo -> validação e corte -> indicadores -> scoring -> ranking -> relatórios
-                    |                                             |
-                    +-------------- metadados --------------------+
-```
-
-Testes unitários e integração via unittest; CI no GitHub Actions com Python 3.12.
-A validação local usa as versões instaladas e fixadas; instalação em ambiente
-limpo e CI remoto devem ser confirmados antes de release. Não há chamada de IA,
-API de dados, negociação, backtesting econômico ou monetização.
-
-Veja [handoff técnico](docs/CODEX_HANDOFF.md) para próximos marcos.

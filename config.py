@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import math
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 METHODOLOGY = "technical-descriptive-v1"
 
 
