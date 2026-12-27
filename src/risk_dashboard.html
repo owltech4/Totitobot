@@ -5,10 +5,14 @@
 <section><h2>De onde vem o risco</h2><p>As contribuições de cada coluna somam o VaR daquele modelo. Uma contribuição negativa indica diversificação no cenário estimado.</p><div class="scroll"><table><thead><tr><th>Posição</th><th>Valor</th><th>Peso</th><th>VaR isolado normal</th><th>Contribuição histórica</th><th>Contribuição normal</th><th>Contribuição Monte Carlo</th></tr></thead><tbody id="positions"></tbody></table></div></section>
 <section><h2>Cenários de crise</h2><p>Choques hipotéticos, sem probabilidade associada. Valores positivos representam perdas.</p><div class="scroll"><table><thead id="stressHead"></thead><tbody id="scenarios"></tbody></table></div></section>
 <section id="backtest" hidden><h2>O VaR antecipou as perdas observadas?</h2><p>Carteira hipotética com os pesos atuais rebalanceados a cada sessão. Cada previsão usa apenas a janela anterior. Violação significa perda estritamente maior que o VaR.</p><canvas id="curve" role="img" aria-label="Perdas observadas e VaR paramétrico por sessão"></canvas><p>Verde · VaR normal previsto &nbsp; Cinza · perda observada. Eixo horizontal em sessões consecutivas.</p><div class="scroll"><table><thead><tr><th>Modelo</th><th>Sessões</th><th>Violações</th><th>Esperadas</th><th>p de Kupiec</th><th>p de independência</th></tr></thead><tbody id="checks"></tbody></table></div><p id="caution"></p></section><p id="empty">Backtesting não solicitado.</p>
-<nav><a href="risk.json" download>Relatório JSON ↓</a><a href="risk_positions.csv" download>Posições CSV ↓</a><a id="btDownload" href="risk_backtest.csv" download hidden>Backtest CSV ↓</a></nav><details><summary>Hipóteses e limitações</summary><ul id="warnings"></ul></details></main>
+<nav><a id="jsonDownload" href="risk.json" download="risk.json">Relatório JSON ↓</a><a href="risk_positions.csv" download>Posições CSV ↓</a><a id="btDownload" href="risk_backtest.csv" download hidden>Backtest CSV ↓</a></nav><details><summary>Hipóteses e limitações</summary><ul id="warnings"></ul></details></main>
 <script id="riskData" type="application/json">__DATA__</script><script>
 const r=JSON.parse(document.getElementById('riskData').textContent);
 const el=id=>document.getElementById(id);
+el('jsonDownload').addEventListener('click',event=>{
+const url=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}));
+event.currentTarget.href=url;setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
 const num=(value,pct=false)=>value==null?'—':new Intl.NumberFormat('pt-BR',{style:pct?'percent':'decimal',maximumFractionDigits:pct?2:4}).format(value);
 const money=value=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2,minimumFractionDigits:2}).format(value)+' '+r.currency;
 const labels={historical:'Histórico',parametric:'Normal paramétrico',monte_carlo:'Monte Carlo normal'};

@@ -11,7 +11,7 @@ python portfolio_risk.py --demo --backtest --as-of 2025-12-31 --output-dir outpu
 python serve.py --reports outputs/risk
 ```
 
-Abra http://127.0.0.1:8080 ou outputs/risk/risk.html. As posições próprias são informadas por CSV ticker,quantity. O relatório identifica moeda, horizonte, hipóteses, hashes, perdas e exclusões. Consulte [metodologia, exemplos e limites do motor](docs/RISCO_CARTEIRA.md).
+Abra http://127.0.0.1:8080 ou outputs/risk/risk.html. As posições próprias são informadas por CSV ticker,quantity. O relatório identifica moeda, horizonte, hipóteses, hashes, perdas e contribuições. Consulte [metodologia, exemplos e limites do motor](docs/RISCO_CARTEIRA.md).
 
 ## Instalação e demonstração
 
