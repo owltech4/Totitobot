@@ -2,6 +2,17 @@
 
 O Totitobot produz rankings técnicos reprodutíveis, compara indicadores fundamentalistas publicados até a data escolhida e simula carteiras experimentais com custos. Funciona localmente, com dados sintéticos ou CSV autorizado. A interface mostra origem, cobertura, período e critérios do score. O produto não executa ordens.
 
+## Risco de carteira
+
+O motor de carteira calcula VaR histórico, normal paramétrico e Monte Carlo normal correlacionado, contribuições por posição, perdas em cenários de crise hipotéticos e backtesting diário do VaR com cobertura e independência. A demo usa apenas dados sintéticos.
+
+```sh
+python portfolio_risk.py --demo --backtest --as-of 2025-12-31 --output-dir outputs/risk
+python serve.py --reports outputs/risk
+```
+
+Abra http://127.0.0.1:8080 ou outputs/risk/risk.html. As posições próprias são informadas por CSV ticker,quantity. O relatório identifica moeda, horizonte, hipóteses, hashes, perdas e exclusões. Consulte [metodologia, exemplos e limites do motor](docs/RISCO_CARTEIRA.md).
+
 ## Instalação e demonstração
 
 Use Python 3.12 e uma pasta de trabalho local. No Windows, execute no PowerShell:
