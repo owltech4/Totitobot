@@ -70,7 +70,7 @@ Há limites de 100 posições, 5.001 marcas sincronizadas, janela de 20 a 1.260 
 
 Não há entrada de imagens, requisições a provedores, ordens ou envio da carteira a terceiros. O HTML embute seus próprios dados, usa textContent para rótulos e escapa o JSON. O serviço local usa a validação de Host e a CSP existentes, com hashes para ambos os dashboards. A opção --reports aceita uma pasta de ranking, risco ou ambos. Os relatórios contêm posições e valores e devem ser compartilhados conforme a autorização dos insumos.
 
-A dependência Pillow e o bloqueio de auditoria preexistentes do PR nº 2 continuam visíveis no CI. Esta funcionalidade reutiliza NumPy já presente e não adiciona dependência de pacote. A instalação limpa, testes, navegador e contêiner são registrados nos checks do novo PR.
+A exportação de PNG e PDF usa somente a biblioteca padrão. Pillow e Matplotlib foram removidos das dependências de execução. Esta funcionalidade reutiliza NumPy já presente e não adiciona dependência de pacote. A instalação limpa, testes, navegador e contêiner são registrados nos checks do novo PR.
 
 ## Fontes metodológicas
 

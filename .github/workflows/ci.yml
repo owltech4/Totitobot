@@ -20,6 +20,9 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt -r requirements-otel.txt
+      - run: python -m pip check
+      - name: Verify imaging dependencies were removed
+        run: python -c "from importlib.metadata import distributions; assert not ({'pillow', 'matplotlib'} & {d.metadata['Name'].lower() for d in distributions()})"
       - if: runner.os == 'Linux'
         name: Audit Python dependencies
         id: audit
