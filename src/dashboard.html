@@ -9,7 +9,7 @@
 <div class="scroll"><table><thead><tr><th>Ativo</th><th>Posição</th><th>Score</th><th>Momentum</th><th>Volatilidade diária</th><th>Drawdown máximo</th></tr></thead><tbody id="ranking"></tbody></table></div><p id="empty" hidden>Nenhum ativo atende aos filtros.</p></section>
 <section><h2>Comparar ativos</h2><div class="tools"><label>Primeiro ativo<select id="left"></select></label><label>Segundo ativo<select id="right"></select></label></div><div class="scroll"><table><thead id="compareHead"></thead><tbody id="comparison"></tbody></table></div><p id="formula"></p></section>
 <section id="simulation" hidden><h2>Simulação histórica</h2><p id="summary"></p><canvas style="width:100%;height:180px" id="curve" role="img" aria-label="Evolução do capital, com base 100"></canvas><p>Verde · ranking &nbsp; Cinza · universo equiponderado. Capital inicial de 100.</p></section>
-<nav aria-label="Exportar ranking"><a href="ranking.xlsx" download>Excel ↓</a><a href="ranking.csv" download>CSV ↓</a><a href="ranking.pdf" download>PDF ↓</a></nav><footer><p>Score experimental de 0 a 100. Uso descritivo. Consulte as exclusões e os parâmetros em metadata.json.</p></footer></main>
+<nav aria-label="Exportar ranking"><a href="ranking.xlsx" download>Excel ↓</a><a href="ranking.csv" download>CSV ↓</a><a href="ranking.pdf" download>PDF ↓</a></nav><footer><p><a href="risk.html">Risco de carteira</a> · Disponível quando gerado por portfolio_risk.py.</p><p>Score experimental de 0 a 100. Uso descritivo. Consulte as exclusões e os parâmetros em metadata.json.</p></footer></main>
 <script id="dataset" type="application/json">__DATA__</script><script>
 const {rows,meta,bt}=JSON.parse(document.getElementById('dataset').textContent);
 const el=id=>document.getElementById(id);

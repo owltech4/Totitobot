@@ -19,7 +19,7 @@ def transaction(destination, names):
             if any((destination / name).exists() for name in names):
                 raise ValueError("diretório já contém resultados; escolha uma nova pasta")
             yield stage
-            artifacts = sorted(stage.iterdir(), key=lambda p: p.name == "metadata.json")
+            artifacts = sorted(stage.iterdir(), key=lambda p: p.name in {"metadata.json", "risk.json"})
             for artifact in artifacts:
                 target = destination / artifact.name
                 artifact.replace(target)

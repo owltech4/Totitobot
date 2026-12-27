@@ -3,6 +3,7 @@
 !config.py
 !main.py
 !serve.py
+!portfolio_risk.py
 !src
 !src/**
 **/__pycache__

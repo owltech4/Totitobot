@@ -14,12 +14,17 @@ from threading import Lock
 from time import perf_counter, sleep
 
 from main import main as rank
+from portfolio_risk import main as portfolio_risk
 
 ROUTES = {"/": ("index.html", "text/html; charset=utf-8"),
           "/ranking.csv": ("ranking.csv", "text/csv; charset=utf-8"),
           "/ranking.xlsx": ("ranking.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
           "/ranking.pdf": ("ranking.pdf", "application/pdf"), "/metadata.json": ("metadata.json", "application/json"),
-          "/backtest.json": ("backtest.json", "application/json")}
+          "/backtest.json": ("backtest.json", "application/json"),
+          "/risk.html": ("risk.html", "text/html; charset=utf-8"),
+          "/risk.json": ("risk.json", "application/json"),
+          "/risk_positions.csv": ("risk_positions.csv", "text/csv; charset=utf-8"),
+          "/risk_backtest.csv": ("risk_backtest.csv", "text/csv; charset=utf-8")}
 
 
 def snapshot(root):
@@ -31,6 +36,20 @@ def snapshot(root):
             raise ValueError("artefato precisa ser arquivo regular da pasta de relatórios")
         return path.read_bytes()
 
+    if not (root/"metadata.json").exists():
+        risk = json.loads(read_artifact("risk.json"))
+        if risk.get("schema_version") != "portfolio-risk-v1":
+            raise ValueError("relatório de risco inválido")
+        result = {}
+        for route, (name, mime) in ROUTES.items():
+            if not name.startswith("risk"):
+                continue
+            if name == "risk_backtest.csv" and not risk.get("backtest"):
+                continue
+            body = read_artifact(name)
+            result[route] = (mime, body, '"' + sha256(body).hexdigest() + '"')
+        result["/"] = result["/risk.html"]
+        return result
     metadata_bytes = read_artifact("metadata.json")
     meta = json.loads(metadata_bytes)
     if meta.get("status") not in {"complete","partial"} or meta.get("ranked") == 0:
@@ -38,6 +57,8 @@ def snapshot(root):
     result = {}
     for route, (name, mime) in ROUTES.items():
         if name == "backtest.json" and not meta.get("backtest"):
+            continue
+        if name.startswith("risk") and not (root/name).exists():
             continue
         body = metadata_bytes if name == 'metadata.json' else read_artifact(name)
         result[route] = (mime, body, '"' + sha256(body).hexdigest() + '"')
@@ -67,10 +88,13 @@ def allowed_authority(authorities, hosts):
 
 
 def dashboard_policy():
-    template = (Path(__file__).parent/"src/dashboard.html").read_text(encoding="utf-8")
-    script = template.split("<script>", 1)[1].split("</script>", 1)[0]
-    digest = b64encode(sha256(script.encode()).digest()).decode("ascii")
-    return (f"default-src 'none'; script-src 'sha256-{digest}'; style-src 'unsafe-inline'; "
+    hashes = []
+    for name in ("dashboard.html", "risk_dashboard.html"):
+        template = (Path(__file__).parent/"src"/name).read_text(encoding="utf-8")
+        script = template.split("<script>", 1)[1].split("</script>", 1)[0]
+        digest = b64encode(sha256(script.encode()).digest()).decode("ascii")
+        hashes.append(f"'sha256-{digest}'")
+    return (f"default-src 'none'; script-src {' '.join(hashes)}; style-src 'unsafe-inline'; "
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
@@ -146,6 +170,9 @@ def main():
     with TemporaryDirectory() as scratch:
         root = args.reports or Path(scratch)
         if not args.reports and rank(["--demo","--research","--backtest","--top-n","3","--as-of","2025-12-31","--output-dir",str(root)]):
+            return 2
+        if not args.reports and portfolio_risk(["--demo","--backtest","--as-of","2025-12-31",
+                                               "--output-dir",str(root)]):
             return 2
         for attempt in range(3):
             try:
