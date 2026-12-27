@@ -1,4 +1,5 @@
 """Indicators use only validated observations up to the requested date."""
+from math import isfinite
 from statistics import mean, stdev
 from config import Method
 
@@ -19,6 +20,8 @@ def add_indicators(bars, method: Method):
     closes = [b.close for b in bars]
     returns = [b/a - 1 for a, b in zip(closes[-method.volatility_window-1:-1],
                                        closes[-method.volatility_window:])]
+    if not all(isfinite(value) for value in returns):
+        raise ValueError("retorno diário fora da faixa numérica")
     return {
         "sma_short": mean(closes[-method.short_window:]),
         "sma_long": mean(closes[-method.long_window:]),
@@ -26,3 +29,9 @@ def add_indicators(bars, method: Method):
         "momentum": closes[-1] / closes[-method.momentum_window-1] - 1,
         "volatility_daily": stdev(returns),
     }
+
+
+def contiguous_window(bars, method, ordinals):
+    """Require consecutive observed market sessions in the signal window."""
+    return (len(bars) >= method.min_obs and
+            ordinals[bars[-1].date] - ordinals[bars[-method.min_obs].date] == method.min_obs - 1)

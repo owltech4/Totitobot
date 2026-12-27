@@ -47,3 +47,33 @@ def export_reports(rows, metadata, output_dir):
                                               ensure_ascii=False)+"\n", encoding="utf-8")
         for name in names:
             (root/name).replace(output_dir/name)
+
+
+def research_reports(rows, metadata, bt, root):
+    """Produce self-contained HTML and paginated tabular PDF from the same rows."""
+    from matplotlib.backends.backend_pdf import PdfPages
+    import matplotlib.pyplot as plt
+
+    payload = json.dumps(dict(rows=rows, meta=metadata, bt=bt), ensure_ascii=True,
+                         allow_nan=False).replace("<", "\\u003c")
+    template = Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8")
+    (root/"index.html").write_text(template.replace("__DATA__", payload), encoding="utf-8")
+    if bt:
+        (root/"backtest.json").write_text(json.dumps(bt, allow_nan=False, indent=2), encoding="utf-8")
+    with PdfPages(root/"ranking.pdf") as pdf:
+        for offset in range(0, len(rows), 24):
+            fig, ax = plt.subplots(figsize=(8.27, 11.69))
+            try:
+                ax.axis("off")
+                fig.text(.08,.94,"Totitobot | Ranking técnico",size=22)
+                fig.text(.08,.90,f"{metadata['as_of']}   •   {metadata['source']}",size=10)
+                fig.text(.08,.86,"Pos.    Ativo                                    Score     Momentum      Vol. diária",size=10)
+                for i, row in enumerate(rows[offset:offset+24]):
+                    y = .83 - .029*i
+                    for x, value in zip((.08,.15,.52,.65,.80),(row['rank'],row['ticker'],
+                            f"{row['score']:.2f}", f"{row['momentum']:.2%}", f"{row['volatility_daily']:.2%}")):
+                        fig.text(x,y,str(value),size=9)
+                fig.text(.08,.07,metadata['notice'],size=9)
+                pdf.savefig(fig)
+            finally:
+                plt.close(fig)

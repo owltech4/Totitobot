@@ -1,0 +1,13 @@
+groups:
+  - name: totitobot
+    rules:
+      - alert: TotitobotOffline
+        expr: up{job="totitobot"} == 0 or absent(up{job="totitobot"})
+        for: 2m
+        annotations:
+          summary: Dashboard indisponível por dois minutos
+      - alert: TotitobotHttpErrors
+        expr: rate(totitobot_errors_total[5m]) / clamp_min(rate(totitobot_requests_total[5m]), 0.001) > 0.05
+        for: 5m
+        annotations:
+          summary: Mais de 5% de erros HTTP

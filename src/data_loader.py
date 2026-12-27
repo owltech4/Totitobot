@@ -68,6 +68,8 @@ def load_csv(raw: bytes, as_of: date):
         if d > as_of:
             future_count += 1
             continue
+        if not (row.get('ticker') or '').isascii():
+            raise ValueError(f"linha {line}: ticker deve usar caracteres ASCII")
         ticker = (row.get("ticker") or "").strip().upper()
         if not TICKER.fullmatch(ticker):
             raise ValueError(f"linha {line}: ticker inválido ou ausente")
@@ -85,7 +87,7 @@ def load_csv(raw: bytes, as_of: date):
                 raise ValueError("data duplicada")
             groups[ticker][d] = Bar(d, op, hi, lo, close, vol)
         except (ValueError, TypeError, OverflowError) as exc:
-            rejections[ticker].append(f"linha {line}: {exc}")
+            rejections[ticker].append(f"linha {line}: OHLCV inválido, incompleto ou duplicado")
     result = {t: sorted(groups[t].values(), key=lambda b: b.date)
               for t in sorted(tickers) if t not in rejections}
     return result, dict(rejections), len(tickers), future_count, sha256(raw).hexdigest()
